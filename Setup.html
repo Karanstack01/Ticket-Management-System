@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HelpDesk Pro — Installer</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 30px 18px
+        }
+
+        .wrap {
+            max-width: 820px;
+            margin: 0 auto
+        }
+
+        .card {
+            background: #111c33;
+            border: 1px solid #1e293b;
+            border-radius: 16px;
+            padding: 26px;
+            margin-bottom: 16px
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 23px;
+            color: #fff
+        }
+
+        p {
+            color: #94a3b8;
+            font-size: 13.5px;
+            line-height: 1.65
+        }
+
+        .btn {
+            background: #4f46e5;
+            border: none;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer
+        }
+
+        .btn:hover {
+            background: #4338ca
+        }
+
+        .btn.alt {
+            background: #1e293b;
+            border: 1px solid #334155
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: wait
+        }
+
+        pre {
+            background: #0b1220;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            padding: 14px;
+            font-size: 12px;
+            overflow: auto;
+            max-height: 300px;
+            color: #a5f3fc
+        }
+
+        ol li {
+            margin: 8px 0;
+            font-size: 13.5px;
+            color: #cbd5e1
+        }
+
+        code {
+            background: #1e293b;
+            padding: 2px 6px;
+            border-radius: 5px;
+            font-size: 12px;
+            color: #fbbf24
+        }
+
+        .ok {
+            color: #34d399
+        }
+
+        .bad {
+            color: #f87171
+        }
+
+        a {
+            color: #818cf8
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="card">
+            <h1>🛠 HelpDesk Pro — Installer</h1>
+            <p>Script owner: <b class="ok">
+                    <?!= owner ?>
+                </b></p>
+            <p>This page creates the Google Sheet database, seeds default configuration, departments, escalation rules,
+                saved replies and templates, creates your admin user, installs the hourly/daily triggers and backfills
+                metrics.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+                <button class="btn" id="run" onclick="runSetup(false)">▶ Run setup()</button>
+                <button class="btn alt" onclick="runSetup(true)">Run setup + demo data</button>
+                <button class="btn alt" onclick="health()">🩺 Health check</button>
+            </div>
+            <pre id="out">Waiting…</pre>
+        </div>
+
+        <div class="card">
+            <h1 style="font-size:18px"><span class="material-symbols-outlined">content_paste</span> After setup</h1>
+            <ol>
+                <li>Open the app URL without <code>?setup=1</code> and sign in.</li>
+                <li>First admin = the script owner (<b>
+                        <?!= owner ?>
+                    </b>). Add your team under <b>Users &amp; Roles</b>.</li>
+                <li>Re-open policy is configurable under <b>Settings → Re-open policy</b> — default is
+                    <b>max 2 re-opens</b> within <b>10 days</b> of closing.
+                </li>
+                <li>If you change any server-side code, create a <b>New deployment</b> (or manage deployment → new
+                    version) so the web app picks it up.</li>
+            </ol>
+            <p><a id="appLink" href="#">→ Go to the app</a></p>
+        </div>
+    </div>
+
+    <script>
+        function log(t) { document.getElementById('out').textContent += "\n" + t; }
+        function setOut(t) { document.getElementById('out').textContent = t; }
+
+        function runSetup(withDemo) {
+            var b = document.getElementById('run'); b.disabled = true; setOut('Running setup()… this can take 30-90 seconds.');
+            google.script.run.withSuccessHandler(function (r) {
+                b.disabled = false;
+                setOut('✅ SETUP COMPLETE\n\n' + (r.log || []).join('\n') +
+                    '\n\nSpreadsheet: ' + r.spreadsheetUrl +
+                    '\nWeb app URL: ' + r.webAppUrl);
+                document.getElementById('appLink').href = r.webAppUrl || '#';
+                if (withDemo) {
+                    log('\nSeeding demo data…');
+                    google.script.run.withSuccessHandler(function (d) { log('✅ DEMO: ' + JSON.stringify(d, null, 2)); })
+                        .withFailureHandler(function (e) { log('❌ demo error: ' + (e.message || e)); }).seedDemoData({ force: true });
+                }
+            }).withFailureHandler(function (e) { b.disabled = false; setOut('❌ ERROR: ' + (e.message || e)); }).setup({});
+        }
+
+        function health() {
+            setOut('Checking…');
+            google.script.run.withSuccessHandler(function (h) { setOut('🩺 HEALTH\n' + JSON.stringify(h, null, 2)); })
+                .withFailureHandler(function (e) { setOut('❌ ' + (e.message || e)); }).healthCheck(null);
+        }
+    </script>
+</body>
+
+</html>

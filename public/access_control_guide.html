@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HelpDesk Pro - Access Control & User Permissions Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: #f8fafc; color: #1e293b; line-height: 1.6; padding: 40px 20px; }
+    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 48px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+    .header { border-bottom: 2px solid #f1f5f9; padding-bottom: 24px; margin-bottom: 32px; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 26px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px; }
+    .badge { background: #e0f2fe; color: #0369a1; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+    .print-btn { background: #0f172a; color: #fff; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .print-btn:hover { background: #1e293b; }
+    h2 { font-size: 18px; font-weight: 700; color: #0f172a; margin: 28px 0 14px; display: flex; align-items: center; gap: 8px; border-left: 4px solid #3b82f6; padding-left: 10px; }
+    p, li { font-size: 14px; color: #475569; margin-bottom: 12px; }
+    ul, ol { padding-left: 20px; margin-bottom: 18px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; }
+    .card h3 { font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 13.5px; }
+    th { background: #f1f5f9; color: #475569; text-align: left; padding: 12px; font-weight: 700; border: 1px solid #e2e8f0; }
+    td { padding: 10px 12px; border: 1px solid #e2e8f0; color: #334155; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .mono { font-family: monospace; font-size: 12px; color: #6366f1; font-weight: 600; }
+    .pill-active { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { border: none; box-shadow: none; padding: 0; max-width: 100%; }
+      .print-btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div>
+      <h1><span class="material-symbols-outlined" style="font-size:32px; color:#2563eb;">admin_panel_settings</span> HelpDesk Pro</h1>
+      <p style="margin:4px 0 0; font-size:13px; color:#64748b;">Multi-Tenant & Granular Access Control Architecture Guide</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span class="badge">Version 2.5 Enterprise</span>
+      <button class="print-btn" onclick="window.print()"><span class="material-symbols-outlined">print</span> Print / Save PDF</button>
+    </div>
+  </div>
+
+  <h2>1. Organization & Tenant Setup Flow</h2>
+  <p>HelpDesk Pro features an isolated multi-tenant architecture with customizable user-level permissions:</p>
+  <div class="grid2">
+    <div class="card">
+      <h3><span class="material-symbols-outlined" style="color:#0284c7">domain</span> Super Admin Onboarding</h3>
+      <p>Super Admin creates a company workspace (e.g. <b>Company A</b>). The primary contact becomes the <b>Organization Admin</b>.</p>
+    </div>
+    <div class="card">
+      <h3><span class="material-symbols-outlined" style="color:#10b981">group_add</span> Team & Department Setup</h3>
+      <p>Org Admin creates departments, configures SLA hours, and invites support persons, managers, and clients.</p>
+    </div>
+  </div>
+
+  <h2>2. Granular Permissions Matrix (4 Domains)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Domain</th>
+        <th>Permission Key</th>
+        <th>Capability Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td rowspan="5"><b>🎫 Tickets & Operations</b></td>
+        <td class="mono">ticket.create</td>
+        <td>Submit and create new customer support tickets</td>
+      </tr>
+      <tr>
+        <td class="mono">ticket.read</td>
+        <td>Search and read ticket threads</td>
+      </tr>
+      <tr>
+        <td class="mono">canDeleteTicket</td>
+        <td>Permanently delete tickets from system</td>
+      </tr>
+      <tr>
+        <td class="mono">canMerge</td>
+        <td>Merge duplicate support tickets</td>
+      </tr>
+      <tr>
+        <td class="mono">canBulkAction</td>
+        <td>Batch actions (Bulk Assign, Bulk Status Change)</td>
+      </tr>
+
+      <tr>
+        <td rowspan="4"><b>📊 Analytics & Reporting</b></td>
+        <td class="mono">analytics.read</td>
+        <td>Access live charts, resolution trends and SLA counters</td>
+      </tr>
+      <tr>
+        <td class="mono">analytics.advanced</td>
+        <td>ML forecasting, anomalies and heatmaps</td>
+      </tr>
+      <tr>
+        <td class="mono">report.generate</td>
+        <td>Export and download PDF / Excel executive reports</td>
+      </tr>
+      <tr>
+        <td class="mono">canViewReports</td>
+        <td>Access historical report archives</td>
+      </tr>
+
+      <tr>
+        <td rowspan="7"><b>⚙️ Administration & System</b></td>
+        <td class="mono">canManageUsers</td>
+        <td>Add, edit, invite and modify staff members</td>
+      </tr>
+      <tr>
+        <td class="mono">canManageSettings</td>
+        <td>Configure company branding and general settings</td>
+      </tr>
+      <tr>
+        <td class="mono">settings.manage</td>
+        <td>Advanced platform and system configurations</td>
+      </tr>
+      <tr>
+        <td class="mono">user.read</td>
+        <td>View user cards and employee directory</td>
+      </tr>
+      <tr>
+        <td class="mono">department.manage</td>
+        <td>Create departments, aliases, and SLA rules</td>
+      </tr>
+      <tr>
+        <td class="mono">rule.manage</td>
+        <td>Automations, triggers, and auto-routing</td>
+      </tr>
+      <tr>
+        <td class="mono">audit.read</td>
+        <td>Access and filter security audit logs</td>
+      </tr>
+
+      <tr>
+        <td rowspan="2"><b>📁 Templates & Content</b></td>
+        <td class="mono">savedreply.manage</td>
+        <td>Create and edit canned responses / saved replies</td>
+      </tr>
+      <tr>
+        <td class="mono">template.manage</td>
+        <td>Manage dynamic ticket templates</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3. How to Manage Permissions via Admin Portal</h2>
+  <ol>
+    <li>Navigate to <b>Admin → Users & Roles</b> in the left sidebar.</li>
+    <li>Click the <b>🔐 Access</b> button next to any user or support agent.</li>
+    <li>Use the <b>Toggle Switches</b> to enable or disable specific features.</li>
+    <li>Click <b>Save Permissions</b>. The user's profile and active permissions update instantly.</li>
+  </ol>
+
+  <h2>4. User Profile Synchronization</h2>
+  <p>Whenever a user visits <b>Account → My Profile</b>, the system automatically checks their live permissions from the database. Active permissions display with green <span class="pill-active">✓ Active</span> badges, ensuring transparent access control.</p>
+
+  <div style="margin-top: 36px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #94a3b8; text-align: center;">
+    HelpDesk Pro Enterprise &bull; Generated Documentation &bull; All Rights Reserved
+  </div>
+</div>
+
+</body>
+</html>

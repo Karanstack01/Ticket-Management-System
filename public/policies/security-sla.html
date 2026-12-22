@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security &amp; SLA Policy — StackDrove</title>
+  <link rel="icon" type="image/png" href="/brand/favicon.png">
+  <link rel="stylesheet" href="/policies/policies.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand"><img src="/brand/stackdrove-wordmark-dark.svg" alt="StackDrove"><span>Legal Center</span></a>
+      <nav class="nav-links">
+        <a href="/policies/index.html">Overview</a>
+        <a href="/policies/terms.html">Terms</a>
+        <a href="/policies/privacy.html">Privacy</a>
+        <a href="/policies/acceptable-use.html">Acceptable Use</a>
+        <a href="/policies/security-sla.html" class="active">Security &amp; SLA</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <article class="card">
+      <div class="meta-row">
+        <span class="pill sage">Security &amp; SLA</span>
+        <span class="pill neutral">Version 1.0 · December 2026</span>
+      </div>
+      <h1>Security &amp; SLA Policy</h1>
+      <p class="lead">Default service-level targets, access controls, audit standards, and operational security safeguards for StackDrove Operations Desk.</p>
+
+      <h2>1. Default Priority SLA Targets</h2>
+      <p>Unless overridden by a department-specific SLA policy, tickets follow the standard response and resolution targets below during configured operating hours (default 09:45–18:00, excluding declared holidays and weekly off days):</p>
+      <table>
+        <thead>
+          <tr><th>Priority Level</th><th>First Response Target</th><th>Resolution Target</th><th>Escalation Trigger</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Critical / P1 - Very Urgent</strong></td><td>1 hour</td><td>4 hours</td><td>Auto-escalate on breach</td></tr>
+          <tr><td><strong>High / P2 - Urgent</strong></td><td>2 hours</td><td>12 hours</td><td>Manager notification</td></tr>
+          <tr><td><strong>Medium</strong></td><td>4 hours</td><td>24 hours</td><td>Queue reminder</td></tr>
+          <tr><td><strong>Low</strong></td><td>8 hours</td><td>48 hours</td><td>Standard triage</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. Access Control &amp; Auditability</h2>
+      <ul>
+        <li><strong>Granular RBAC:</strong> Permissions across tickets, analytics, reports, user administration, departments, automation rules, templates, and settings can be toggled individually per team member.</li>
+        <li><strong>Audit Trail:</strong> Administrative actions, ticket state transitions, assignments, permission updates, and login events are logged with timestamps and actor identifiers.</li>
+        <li><strong>Least Privilege:</strong> Standard customer accounts can only create, view, and respond to authorized tickets.</li>
+      </ul>
+
+      <h2>3. Required Production Hardening Checklist</h2>
+      <div class="notice"><strong>Deployment Prerequisite:</strong> Before exposing this application publicly, ensure (1) strong password hashing (<code>bcrypt</code>/<code>argon2</code>) and signed server-side JWT/session authentication are enabled on all <code>/api/*</code> routes, (2) HTTPS/TLS termination is enforced, (3) CORS is restricted to trusted origins, (4) file upload MIME/size limits are enabled, and (5) automated daily database backups are active.</div>
+
+      <h2>4. Incident &amp; Vulnerability Reporting</h2>
+      <p>If you discover a potential security vulnerability or experience an unexpected outage, report it immediately with reproduction details (and no unnecessary sensitive data) to <strong>support@stackdrove.com</strong>. We aim to acknowledge critical security reports within 24 hours.</p>
+
+      <div class="doc-footer">
+        <button type="button" class="btn-print" onclick="window.print()">Print / Save PDF</button>
+        <a href="/" class="btn-back">Back to StackDrove Desk</a>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

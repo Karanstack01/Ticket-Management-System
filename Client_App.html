@@ -1,0 +1,333 @@
+<script>
+    /* =====================================================================
+     *  CLIENT APP — actions, router, polling, bootstrap
+     * ===================================================================== */
+
+    var Actions = {
+        login: function (fd) {
+            UI.busy(true, 'Signing in…');
+            var btn = document.querySelector('#loginForm button[type="submit"]');
+            var originalText = '';
+            if (btn) {
+                btn.disabled = true;
+                originalText = btn.innerHTML;
+                btn.innerHTML = '<span class="material-symbols-outlined" style="animation:sp 1s linear infinite; font-size:18px; margin-right:6px">autorenew</span> Logging in...';
+            }
+            API.call('login', { email: fd.get('email'), password: fd.get('password'), remember: fd.get('remember') === 'on' })
+                .then(function (r) { saveToken(r.token); Actions.afterLogin(r.user); })
+                .catch(function (e) {
+                    UI.busy(false); UI.err(e);
+                    if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
+                    var h = document.getElementById('loginHint');
+                    if (h) h.innerHTML = '<div class="alert err" style="margin-top:12px">' + U.esc(e.message) + '</div>';
+                });
+        },
+        signup: function (fd) {
+            UI.busy(true, 'Creating account…');
+            API.call('signup', {
+                name: fd.get('name'), email: fd.get('email'), password: fd.get('password'),
+                phone: fd.get('phone'), department: fd.get('department')
+            }).then(function (r) { saveToken(r.token); Actions.afterLogin(r.user); })
+                .catch(function (e) { UI.busy(false); UI.err(e); });
+        },
+        googleLogin: function () {
+            UI.busy(true, 'Checking your Google identity…');
+            var btn = document.querySelector('button[onclick="Actions.googleLogin()"]');
+            var originalText = '';
+            if (btn) {
+                btn.disabled = true;
+                originalText = btn.innerHTML;
+                btn.innerHTML = '<span class="material-symbols-outlined" style="animation:sp 1s linear infinite; font-size:18px; margin-right:6px; color:#ea4335">autorenew</span> <b>Logging in...</b>';
+            }
+            /* The server reads the identity from the Apps Script runtime
+               (Session.getActiveUser) — the browser never supplies it. */
+            API.call('loginWithGoogle', {}).then(function (r) {
+                UI.busy(false); saveToken(r.token); Actions.afterLogin(r.user);
+            }).catch(function (e) {
+                UI.busy(false);
+                if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
+                if (e && (e.code === 'identity_unavailable' || e.appCode === 'identity_unavailable')) return Actions.codeLogin(BOOT.email || '');
+                UI.err(e);
+            });
+        },
+
+        /* Passwordless sign-in: a one-time code is emailed to the address.
+           Used when Apps Script cannot see the visitor's Google identity
+           (typical for cross-domain visitors on an "Execute as me" deployment). */
+        codeLogin: function (prefill) {
+            UI.modal({
+                title: '<span class="material-symbols-outlined mi">key</span> Sign in with an emailed code', narrow: true,
+                body: '<div class="alert info">Apps Script cannot verify your Google identity in this deployment, ' +
+                    'so we will email you a one-time code instead. Only someone who controls the mailbox can sign in.</div>' +
+                    '<div class="field"><label>Your email</label><input type="email" id="otpEmail" placeholder="you@company.com" value="' + U.esc(prefill || '') + '"></div>' +
+                    '<p style="font-size:11.5px;color:#94a3b8;margin:0">The code expires in 10 minutes. Maximum 3 codes per 15 minutes.</p>',
+                footer: [{ label: 'Cancel', cls: 'btn', fn: UI.closeModal }, {
+                    label: '<span class="material-symbols-outlined mi">mail</span> Email me a code', cls: 'btn primary', fn: function () {
+                        var em = (document.getElementById('otpEmail').value || '').trim();
+                        if (!em) return UI.warn('Please enter your email address.');
+                        UI.busy(true, 'Sending code…');
+                        API.call('requestCodeLogin', { email: em }).then(function (r) {
+                            UI.busy(false); UI.ok('Code sent to ' + r.sentTo); Actions.enterCode(em, r.ttlMinutes);
+                        }).catch(function (e) { UI.busy(false); UI.err(e); });
+                    }
+                }]
+            });
+        },
+
+        enterCode: function (email, ttl) {
+            UI.modal({
+                title: '<span class="material-symbols-outlined mi">key</span> Enter your code', narrow: true,
+                body: '<div class="alert info">We emailed a 6-digit code to <b>' + U.esc(email) + '</b>' +
+                    (ttl ? ' (valid ' + U.esc(ttl) + ' minutes)' : '') + '.</div>' +
+                    '<div class="field"><label>Sign-in code</label><input type="text" id="otpCode" inputmode="numeric" ' +
+                    'autocomplete="one-time-code" maxlength="6" placeholder="123456" style="font-size:22px;letter-spacing:8px;text-align:center"></div>',
+                footer: [{ label: 'Cancel', cls: 'btn', fn: UI.closeModal }, {
+                    label: 'Resend', cls: 'btn', fn: function () {
+                        UI.busy(true, 'Sending code…');
+                        API.call('requestCodeLogin', { email: email }).then(function () { UI.busy(false); UI.ok('New code sent'); })
+                            .catch(function (e) { UI.busy(false); UI.err(e); });
+                    }
+                }, {
+                    label: 'Sign in', cls: 'btn primary', fn: function () {
+                        var code = (document.getElementById('otpCode').value || '').trim();
+                        if (!code) return UI.warn('Enter the code from your email.');
+                        UI.busy(true, 'Verifying…');
+                        API.call('loginWithCode', { email: email, code: code }).then(function (r) {
+                            UI.busy(false); UI.closeModal(); saveToken(r.token); Actions.afterLogin(r.user);
+                        }).catch(function (e) { UI.busy(false); UI.err(e); });
+                    }
+                }]
+            });
+            setTimeout(function () { var i = document.getElementById('otpCode'); if (i && i.focus) i.focus(); }, 40);
+        },
+
+        forgot: function (e) {
+            if (e) e.preventDefault();
+            UI.prompt('Reset password', [{ key: 'email', label: 'Registered email', type: 'email', placeholder: 'you@company.com' }], 'Request reset')
+                .then(function (r) {
+                    if (!r) return;
+                    UI.modal({
+                        title: 'Password reset', narrow: true,
+                        body: '<div class="alert info">Password resets are performed by an administrator.<br><br>Ask an admin to open <b>Users &amp; Roles → <span class="material-symbols-outlined mi">key</span></b> next to your account, or run this in the Apps Script editor:<br><pre class="mono" style="background:#f8fafc;padding:8px;border-radius:8px;font-size:11px">resetPasswordByEmail(getSystemActor(), "' + U.esc(r.email) + '")</pre></div>',
+                        footer: [{ label: 'Close', cls: 'btn primary', fn: UI.closeModal }]
+                    });
+                });
+        },
+        afterLogin: function (user) {
+            UI.busy(false);
+            S.user = user;
+            Actions.loadBoot().then(function () {
+                renderShell();
+                Router.start();
+                Actions.startPolling();
+                UI.ok('Welcome back, ' + user.name.split(' ')[0] + '!');
+            }).catch(function (e) { UI.busy(false); UI.err(e); });
+        },
+        logout: function (silent) {
+            if (S.pollTimer) clearInterval(S.pollTimer);
+            if (S.heartbeatTimer) clearInterval(S.heartbeatTimer);
+            Views.Tickets.releaseLock();
+            if (!silent) API.call('logout', {}).catch(function () { });
+            saveToken(''); S.user = null; S.boot = null; S.dash = null; S.current = null;
+            UI.closeDrawer(); UI.closeModal();
+            renderLogin();
+            if (!silent) UI.ok('Signed out');
+        },
+        loadBoot: function () {
+            UI.busy(true, 'Loading workspace…');
+            return API.call('getBootstrap').then(function (b) {
+                S.boot = b; S.user = b.user; S.layout = b.layout; S.dataVersion = b.dataVersion;
+                S.unread = b.unreadNotifications || 0;
+                S.departments = b.departments; S.users = b.users; S.templates = b.templates; S.savedReplies = b.savedReplies;
+                UI.busy(false);
+                return b;
+            }).catch(function (e) { UI.busy(false); throw e; });
+        },
+        reloadBoot: function () {
+            return Actions.loadBoot().then(function () {
+                renderShell(); Router.go(S.route, S.params, true); Actions.refreshBell();
+            }).catch(UI.err);
+        },
+        refreshBell: function () {
+            var b = document.getElementById('bellCount');
+            if (b) { b.textContent = S.unread; b.style.display = S.unread ? '' : 'none'; }
+        },
+        refreshNavBadges: function () {
+            [].forEach.call(document.querySelectorAll('.nav a[data-route]'), function (a) {
+                var n = NAV.filter(function (x) { return x.id === a.dataset.route; })[0];
+                var badge = a.querySelector('.badge');
+                var val = n && n.badge ? n.badge() : 0;
+                if (val && !badge) {
+                    var s = document.createElement('span'); s.className = 'badge'; s.textContent = val; a.appendChild(s);
+                } else if (badge) { badge.textContent = val; badge.style.display = val ? '' : 'none'; }
+            });
+        },
+        startPolling: function () {
+            if (S.pollTimer) clearInterval(S.pollTimer);
+            var every = Math.max(5, Number(cfg('poll_seconds', 15))) * 1000;
+            S.pollTimer = setInterval(function () {
+                if (!S.token || document.hidden) return;
+                API.poll(S.dataVersion).then(function (r) {
+                    if (!r || !r.ok) { if (r && r.error && r.error.code === 'auth') Actions.logout(true); return; }
+                    S.dataVersion = r.dataVersion;
+                    if (!r.changed) return;
+                    if (typeof r.unread === 'number') { S.unread = r.unread; Actions.refreshBell(); }
+                    (r.notifications || []).forEach(function (n) { Actions.pushToast(n); });
+                    if (r.myOpenCount !== undefined && S.dash) { S.dash.kpis.myOpen = r.myOpenCount; Actions.refreshNavBadges(); }
+                    if (['tickets', 'mine', 'unassigned'].indexOf(S.route) >= 0) {
+                        var searchFocus = document.activeElement && document.activeElement.id === 'fQ';
+                        var hasSelected = Object.keys(S.selected || {}).some(function (k) { return S.selected[k]; });
+                        if (!searchFocus && !hasSelected) Views.Tickets.load();
+                    } else if (S.route === 'dashboard') {
+                        Views.Dashboard.render();
+                    }
+                });
+            }, every);
+        },
+        toastSeen: {},
+        pushToast: function (n) {
+            if (Actions.toastSeen[n.id]) return;
+            Actions.toastSeen[n.id] = 1;
+            UI.toast('<b>' + U.esc(n.title) + '</b><div style="font-size:11.5px;opacity:.85">' + U.esc(n.body || '') + '</div>', n.type === 'alert' ? 'warn' : '', 6000);
+        }
+    };
+    S.logout = Actions.logout;
+
+    /* ------------------------------ Router ------------------------------ */
+    var Router = {
+        routes: {
+            userhome: function () { Views.UserPortal.renderHome(); },
+            escalations: function () { Views.UserPortal.renderEscalations(); },
+            help: function () { Views.UserPortal.renderHelp(); },
+            dashboard: function () { if (isEndUser()) return Views.UserPortal.renderHome(); Views.Dashboard.render(); },
+            tickets: function (p) { if (isEndUser()) return Views.UserPortal.renderMyTickets(p); S.route = 'tickets'; Views.Tickets.render(deepParams(p, { scope: 'unresolved' })); },
+            unresolved: function (p) { if (isEndUser()) return Views.UserPortal.renderMyTickets(p); S.route = 'unresolved'; Views.Tickets.render(deepParams(p, { scope: 'unresolved' })); },
+            resolved: function (p) { if (isEndUser()) return Views.UserPortal.renderMyTickets(deepParams(p, { statusFilter: 'resolved' })); S.route = 'resolved'; Views.Tickets.render(deepParams(p, { scope: 'resolved' })); },
+            history: function () { Router.go(isEndUser() ? 'mytickets' : 'unresolved'); },
+            feedback: function () { Views.Csat.render(); },
+            chatbot: function () { Views.AskData.render(); },
+            mytickets: function (p) { if (isEndUser()) return Views.UserPortal.renderMyTickets(p); S.route = 'mytickets'; Views.Tickets.render(deepParams(p, { scope: 'mine', assigneeId: 'me' })); },
+            mine: function (p) { if (isEndUser()) return Views.UserPortal.renderMyTickets(p); S.route = 'mytickets'; Views.Tickets.render(deepParams(p, { scope: 'mine', assigneeId: 'me' })); },
+            new: function () {
+                if (isEndUser()) { Views.UserPortal.renderMyTickets(); Views.NewTicket.open(); return; }
+                S.route = 'unresolved'; Views.Tickets.render({ scope: 'unresolved' }); Views.NewTicket.open();
+            },
+            analytics: function (p) { Views.Analytics.render(p); },
+            askdata: function () { Views.AskData.render(); },
+            csat: function () { Views.Csat.render(); },
+            reports: function () { Views.ResolverReports.render(); },
+            replies: function () { Views.Replies.render(); },
+            templates: function () { Views.Templates.render(); },
+            users: function () { Views.Users.render(); },
+            departments: function () { Views.Departments.render(); },
+            rules: function () { Views.Rules.render(); },
+            audit: function () { Router.go('unresolved'); },
+            holiday: function () { Views.Holiday.render(); },
+            general_settings: function () { Views.GeneralSettings.render(); },
+            settings: function () { Views.Settings.render(); },
+            superadmin: function () { Views.SuperAdmin.render(); },
+            profile: function () { Views.Profile.render(); },
+            prefs: function () { Views.Notifications.render('prefs'); },
+            kb: function () { Views.KB.render(); },
+            notifications: function () { Views.Notifications.render('feed'); }
+        },
+        start: function () {
+            window.addEventListener('hashchange', function () { Router.parse(); });
+            Router.parse();
+        },
+        parse: function () {
+            var h = (location.hash || '#' + Router.home()).replace(/^#/, '');
+            var parts = h.split('?');
+            var route = parts[0] || Router.home();
+            var params = {};
+            if (parts[1]) parts[1].split('&').forEach(function (kv) {
+                var p = kv.split('=');
+                params[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || '');
+            });
+            Router.go(route, params);
+        },
+        /** First route this user is actually allowed to see. */
+        home: function () {
+            if (isEndUser()) return 'userhome';
+            var startRoute = 'unresolved';
+            if (Router.allowed(startRoute)) return startRoute;
+
+            var order = ['unresolved', 'resolved', 'dashboard', 'profile'];
+            for (var i = 0; i < order.length; i++) {
+                var n = NAV.filter(function (x) { return x.id === order[i]; })[0];
+                if (n && (!n.perm || can(n.perm))) return order[i];
+            }
+            return 'profile';
+        },
+        allowed: function (route) {
+            if (isEndUser()) {
+                return ['userhome', 'mytickets', 'mine', 'escalations', 'help', 'profile', 'notifications', 'prefs', 'new', 'tickets', 'unresolved', 'resolved'].indexOf(route) >= 0;
+            }
+            var n = NAV.filter(function (x) { return x.id === route; })[0];
+            if (!n) return true;
+            if (n.roleOnly && n.roleOnly.indexOf(String((S.user && S.user.role) || '').toLowerCase()) < 0) return false;
+            return !n.perm || can(n.perm);
+        },
+        go: function (route, params, force) {
+            if (!S.user) return;
+            if (!Router.routes[route]) route = Router.home();
+            if (!Router.allowed(route)) {
+                UI.warn('You do not have access to that screen (role: ' + S.user.role + ').');
+                route = Router.home();
+            }
+            if (S.route === route && !force && JSON.stringify(S.params) === JSON.stringify(params || {})) {
+                // still re-render to reflect fresh data
+            }
+            S.route = route; S.params = params || {};
+            [].forEach.call(document.querySelectorAll('.nav a[data-route]'), function (a) {
+                a.classList.toggle('active', a.dataset.route === route);
+            });
+            var sb = document.getElementById('sidebar'); if (sb) sb.classList.remove('open');
+            var appView = document.getElementById('appView');
+            if (appView) {
+                appView.classList.remove('view-enter');
+                void appView.offsetWidth; // trigger smooth reflow
+                appView.classList.add('view-enter');
+            }
+            try { Router.routes[route](S.params); }
+            catch (e) { view().innerHTML = '<div class="alert err">' + U.esc(e.message) + '</div>'; }
+            if (route !== 'tickets' && route !== 'new') Views.Tickets.releaseLock();
+        }
+    };
+    function deepParams(a, b) { var o = {}; for (var k in a) o[k] = a[k]; for (var j in b) o[j] = b[j]; return o; }
+
+    /* ------------------------------ Boot ------------------------------ */
+    function boot() {
+        if (!S.token) { renderLogin(); return; }
+        document.getElementById('root').innerHTML = '<div class="loader" style="height:100vh"><span class="spin"></span>Starting your workspace…</div>';
+        Actions.loadBoot().then(function () {
+            renderShell();
+            Actions.refreshBell();
+            Router.start();
+            Actions.startPolling();
+            if (UI.checkBroadcast) UI.checkBroadcast(true);
+            if (!location.hash || location.hash === '#') location.hash = '#' + Router.home();
+            if (BOOT.ticket) setTimeout(function () { Views.TicketDetail.open(BOOT.ticket); }, 400);
+            if (BOOT.view) setTimeout(function () { location.hash = '#' + BOOT.view; }, 100);
+        }).catch(function (e) {
+            if (e.code === 'auth' || /session|auth/i.test(e.message)) {
+                saveToken(''); renderLogin();
+                UI.warn('Your session expired — please sign in again.');
+            } else {
+                document.getElementById('root').innerHTML = '<div style="max-width:640px;margin:60px auto;padding:20px">' +
+                    '<div class="alert err"><b>Could not start the app.</b><br>' + U.esc(e.message) + '</div>' +
+                    '<p style="font-size:13px;color:#475569">If this is a fresh install, open the Apps Script editor and run <code class="mono">setup()</code> once, then re-deploy the web app.</p>' +
+                    '<button class="btn" onclick="saveToken(\'\');renderLogin()">Back to sign in</button></div>';
+            }
+        });
+    }
+
+    window.addEventListener('beforeunload', function () { Views.Tickets.releaseLock(); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            if (document.getElementById('cmdkOverlay')) { UI.closeCommandPalette(); return; }
+            UI.closeModal();
+        }
+    });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+</script>
