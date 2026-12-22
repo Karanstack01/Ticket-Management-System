@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>StackDrove — Operations Support Desk</title>
+    <link rel="icon" type="image/png" href="/brand/favicon.png">
+    <?!= include('Stylesheet') ?>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div id="root">
+        <div class="loader" style="height:100vh"><span class="spin"></span>Loading StackDrove…</div>
+    </div>
+    <div class="toast-wrap" id="toasts"></div>
+
+    <script>
+        /* Server-injected boot parameters (scriptlets only run in THIS template —
+           included fragments are inserted verbatim by include()). */
+        window.__BOOT__ = {
+            token: '<?!= token ?>',
+            ticket: '<?!= ticket ?>',
+            view: '<?!= view ?>',
+            email: '<?!= email ?>',
+            googleHint: '<?!= googleHint ?>'
+        };
+    </script>
+
+    <?!= include('Client_Core') ?>
+    <?!= include('Client_Views') ?>
+    <?!= include('Client_Views2') ?>
+    <?!= include('Client_App') ?>
+</body>
+
+</html>
